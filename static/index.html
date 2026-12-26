@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Management System &amp; Student Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 500: '#6366f1',
+              600: '#4f46e5', 700: '#4338ca', 900: '#312e81'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .modal-backdrop { backdrop-filter: blur(2px); }
+    .fade-in { animation: fade 0.18s ease-out; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- Top Navigation / View Toggle -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow">S</div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">Student Management System</h1>
+          <p class="text-xs text-slate-500">Local SQLite &middot; Admin Console &amp; Student Portal</p>
+        </div>
+      </div>
+      <nav class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto" role="tablist">
+        <button id="tab-admin" onclick="switchView('admin')" class="px-4 py-2 text-sm font-semibold rounded-lg transition">Admin View</button>
+        <button id="tab-portal" onclick="switchView('portal')" class="px-4 py-2 text-sm font-semibold rounded-lg transition">Student Portal</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- ==================== ADMIN VIEW ==================== -->
+    <section id="view-admin">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Dashboard</h2>
+          <p class="text-sm text-slate-500">Manage students, enrollments, grades, and attendance.</p>
+        </div>
+        <button onclick="openAddStudentModal()" class="inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-4 py-2.5 rounded-lg shadow-sm transition">
+          <span class="text-lg leading-none">+</span> Add Student
+        </button>
+      </div>
+
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Students</span>
+            <span class="text-xl">🎓</span>
+          </div>
+          <p id="stat-students" class="text-3xl font-bold text-slate-900 mt-2">—</p>
+          <p class="text-xs text-slate-400 mt-1">Enrolled in the system</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Courses</span>
+            <span class="text-xl">📚</span>
+          </div>
+          <p id="stat-courses" class="text-3xl font-bold text-slate-900 mt-2">—</p>
+          <p class="text-xs text-slate-400 mt-1">Available in catalog</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Average GPA</span>
+            <span class="text-xl">⭐</span>
+          </div>
+          <p id="stat-gpa" class="text-3xl font-bold text-brand-600 mt-2">—</p>
+          <p class="text-xs text-slate-400 mt-1">4.0 credit-weighted scale</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Average Attendance</span>
+            <span class="text-xl">📈</span>
+          </div>
+          <p id="stat-attendance" class="text-3xl font-bold text-emerald-600 mt-2">—</p>
+          <p class="text-xs text-slate-400 mt-1">Across all enrollments</p>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Students</h3>
+            <p id="student-count" class="text-xs text-slate-500">Loading students…</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <input id="search-input" type="search" placeholder="Search name, code, or email…" oninput="renderStudentTable()"
+              class="w-full sm:w-64 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+            <select id="department-filter" onchange="renderStudentTable()"
+              class="w-full sm:w-56 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+              <option value="">All Departments</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Code</th>
+                <th class="px-4 py-3 font-semibold">Student</th>
+                <th class="px-4 py-3 font-semibold">Department</th>
+                <th class="px-4 py-3 font-semibold">Semester</th>
+                <th class="px-4 py-3 font-semibold">GPA</th>
+                <th class="px-4 py-3 font-semibold">Attendance</th>
+                <th class="px-4 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="student-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STUDENT PORTAL VIEW ==================== -->
+    <section id="view-portal" class="hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Student Portal</h2>
+          <p class="text-sm text-slate-500">Academic profile, performance, and course grades.</p>
+        </div>
+        <div class="w-full sm:w-80">
+          <label for="portal-student-select" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Select Student</label>
+          <select id="portal-student-select" onchange="loadPortal(this.value)"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"></select>
+        </div>
+      </div>
+      <div id="portal-content"></div>
+    </section>
+
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Add Student Modal -->
+  <div id="modal-add-student" class="hidden fixed inset-0 z-40 bg-slate-900/50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg fade-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <h3 class="text-lg font-bold text-slate-900">Add New Student</h3>
+        <button onclick="closeModal('modal-add-student')" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Close">&times;</button>
+      </div>
+      <form id="add-student-form" onsubmit="submitStudent(event)" class="p-6 space-y-4">
+        <div id="add-student-error" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Student Code</label>
+            <input name="student_code" required placeholder="STU-1009" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Semester</label>
+            <input name="semester" type="number" min="1" max="12" required value="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+          <input name="full_name" required placeholder="Jordan Lee" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+          <input name="email" type="email" required placeholder="jordan.lee@campus.edu" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Department</label>
+          <input name="department" required placeholder="Computer Science" list="department-options" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <datalist id="department-options"></datalist>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-add-student')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Enroll / Manage Grades Modal -->
+  <div id="modal-grades" class="hidden fixed inset-0 z-40 bg-slate-900/50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col fade-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Enroll / Update Grades</h3>
+          <p id="grades-student-label" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeModal('modal-grades')" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Close">&times;</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-6">
+        <div id="grades-error" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2"></div>
+
+        <form id="enroll-form" onsubmit="submitEnrollment(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <h4 class="text-sm font-bold text-slate-800 mb-3">Enroll in a New Course</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Course</label>
+              <select name="course_id" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Grade</label>
+              <select name="grade" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="In Progress">In Progress</option>
+                <option>A</option><option>A-</option><option>B+</option><option>B</option>
+                <option>B-</option><option>C+</option><option>C</option><option>D</option><option>F</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Attendance %</label>
+              <input name="attendance_pct" type="number" min="0" max="100" step="0.1" value="0" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="mt-3 text-right">
+            <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg">Enroll Student</button>
+          </div>
+        </form>
+
+        <div>
+          <h4 class="text-sm font-bold text-slate-800 mb-3">Current Enrollments</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Course</th>
+                  <th class="px-3 py-2.5 font-semibold">Credits</th>
+                  <th class="px-3 py-2.5 font-semibold">Grade</th>
+                  <th class="px-3 py-2.5 font-semibold">Attendance %</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="grades-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GRADE_OPTIONS = ["A", "A-", "B+", "B", "B-", "C+", "C", "D", "F", "In Progress"];
+    let state = { students: [], courses: [], stats: null, currentView: "admin", activeStudentId: null, portalStudentId: null };
+    let studentEnrollmentsCache = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[c]);
+    }
+
+    async function api(path, options = {}) {
+      const config = { ...options };
+      if (config.body && typeof config.body !== "string") {
+        config.headers = { "Content-Type": "application/json", ...(config.headers || {}) };
+        config.body = JSON.stringify(config.body);
+      }
+      const response = await fetch(path, config);
+      let data = null;
+      try { data = await response.json(); } catch (_) { data = null; }
+      if (!response.ok) {
+        const detail = data && data.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : "Request failed";
+        throw new Error(detail);
+      }
+      return data;
+    }
+
+    function toast(message, type = "success") {
+      const colors = type === "error" ? "bg-red-600" : "bg-slate-900";
+      const el = document.createElement("div");
+      el.className = colors + " text-white text-sm px-4 py-3 rounded-lg shadow-lg fade-in";
+      el.textContent = message;
+      $("toast-container").appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function showModalError(id, message) {
+      const el = $(id);
+      el.textContent = message;
+      el.classList.remove("hidden");
+    }
+
+    function hideModalError(id) {
+      $(id).classList.add("hidden");
+      $(id).textContent = "";
+    }
+
+    function openModal(id) { $(id).classList.remove("hidden"); }
+    function closeModal(id) { $(id).classList.add("hidden"); hideModalError(id === "modal-grades" ? "grades-error" : "add-student-error"); }
+
+    function openAddStudentModal() {
+      hideModalError("add-student-error");
+      $("add-student-form").reset();
+      $("add-student-form").semester.value = 1;
+      openModal("modal-add-student");
+    }
+
+    async function refreshAll() {
+      try {
+        const [stats, students, courses] = await Promise.all([
+          api("/api/stats"), api("/api/students"), api("/api/courses")
+        ]);
+        state.stats = stats;
+        state.students = students;
+        state.courses = courses;
+        renderStats();
+        renderFilters();
+        renderStudentTable();
+        renderPortalSelector();
+        if (state.currentView === "portal" && state.portalStudentId) {
+          await loadPortal(state.portalStudentId);
+        }
+      } catch (err) {
+        toast("Could not load data: " + err.message, "error");
+      }
+    }
+
+    function renderStats() {
+      const s = state.stats;
+      if (!s) return;
+      $("stat-students").textContent = s.total_students;
+      $("stat-courses").textContent = s.total_courses;
+      $("stat-gpa").textContent = Number(s.average_gpa).toFixed(2);
+      $("stat-attendance").textContent = Number(s.average_attendance).toFixed(1) + "%";
+    }
+
+    function renderFilters() {
+      const departments = [...new Set(state.students.map((s) => s.department))].sort();
+      const filter = $("department-filter");
+      const selected = filter.value;
+      filter.innerHTML = '<option value="">All Departments</option>' +
+        departments.map((d) => '<option value="' + esc(d) + '">' + esc(d) + "</option>").join("");
+      filter.value = departments.includes(selected) ? selected : "";
+      $("department-options").innerHTML = departments.map((d) => '<option value="' + esc(d) + '"></option>').join("");
+    }
+
+    function attendanceBar(pct) {
+      const value = Math.max(0, Math.min(100, Number(pct) || 0));
+      const color = value >= 85 ? "bg-emerald-500" : value >= 70 ? "bg-amber-500" : "bg-rose-500";
+      return '<div class="flex items-center gap-2">' +
+        '<div class="w-20 h-2 bg-slate-200 rounded-full overflow-hidden"><div class="' + color + ' h-full rounded-full" style="width:' + value + '%"></div></div>' +
+        '<span class="text-xs font-medium text-slate-600">' + value.toFixed(1) + "%</span></div>";
+    }
+
+    function gpaBadge(gpa) {
+      const value = Number(gpa) || 0;
+      const cls = value >= 3.5 ? "bg-emerald-50 text-emerald-700" : value >= 2.5 ? "bg-brand-50 text-brand-700" : "bg-rose-50 text-rose-700";
+      return '<span class="inline-block px-2 py-0.5 rounded-md text-xs font-bold ' + cls + '">' + value.toFixed(2) + "</span>";
+    }
+
+    function renderStudentTable() {
+      const query = $("search-input").value.trim().toLowerCase();
+      const dept = $("department-filter").value;
+      const filtered = state.students.filter((s) => {
+        const matchesDept = !dept || s.department === dept;
+        const matchesQuery = !query || [s.student_code, s.full_name, s.email, s.department]
+          .some((field) => String(field).toLowerCase().includes(query));
+        return matchesDept && matchesQuery;
+      });
+
+      $("student-count").textContent = "Showing " + filtered.length + " of " + state.students.length + " students";
+      const body = $("student-table-body");
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-500">No students match your search.</td></tr>';
+        return;
+      }
+      body.innerHTML = filtered.map((s) => {
+        const safeName = esc(s.full_name).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        return "<tr class=\"hover:bg-slate-50 transition\">" +
+          '<td class="px-4 py-3 font-mono text-xs text-slate-600">' + esc(s.student_code) + "</td>" +
+          '<td class="px-4 py-3"><div class="font-semibold text-slate-900">' + esc(s.full_name) + '</div><div class="text-xs text-slate-500">' + esc(s.email) + "</div></td>" +
+          '<td class="px-4 py-3 text-slate-700">' + esc(s.department) + "</td>" +
+          '<td class="px-4 py-3 text-slate-700">' + esc(s.semester) + "</td>" +
+          '<td class="px-4 py-3">' + gpaBadge(s.gpa) + "</td>" +
+          '<td class="px-4 py-3">' + attendanceBar(s.average_attendance) + "</td>" +
+          '<td class="px-4 py-3"><div class="flex items-center justify-end gap-2">' +
+            '<button onclick="openPortal(' + s.id + ')" class="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-brand-50 text-brand-700 hover:bg-brand-100">Portal</button>' +
+            '<button onclick="openGradesModal(' + s.id + ')" class="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-amber-50 text-amber-700 hover:bg-amber-100">Manage Grades</button>' +
+            '<button onclick="deleteStudent(' + s.id + ', \'' + safeName + '\')" class="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-rose-50 text-rose-700 hover:bg-rose-100">Delete</button>' +
+          "</div></td>" +
+        "</tr>";
+      }).join("");
+    }
+
+    function switchView(view) {
+      state.currentView = view;
+      $("view-admin").classList.toggle("hidden", view !== "admin");
+      $("view-portal").classList.toggle("hidden", view !== "portal");
+      const active = "text-brand-700 bg-white shadow-sm";
+      const inactive = "text-slate-600 hover:text-slate-900";
+      $("tab-admin").className = "px-4 py-2 text-sm font-semibold rounded-lg transition " + (view === "admin" ? active : inactive);
+      $("tab-portal").className = "px-4 py-2 text-sm font-semibold rounded-lg transition " + (view === "portal" ? active : inactive);
+      if (view === "portal") {
+        const id = state.portalStudentId || (state.students[0] && state.students[0].id);
+        if (id) { state.portalStudentId = id; $("portal-student-select").value = String(id); loadPortal(id); }
+        else { $("portal-content").innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500">No students available yet.</div>'; }
+      }
+    }
+
+    function openPortal(id) {
+      state.portalStudentId = id;
+      $("portal-student-select").value = String(id);
+      switchView("portal");
+    }
+
+    function renderPortalSelector() {
+      const select = $("portal-student-select");
+      select.innerHTML = state.students.map((s) =>
+        '<option value="' + s.id + '">' + esc(s.full_name) + " (" + esc(s.student_code) + ")</option>"
+      ).join("");
+      if (state.portalStudentId && state.students.some((s) => s.id === state.portalStudentId)) {
+        select.value = String(state.portalStudentId);
+      }
+    }
+
+    function gradeToGpa(grade) {
+      const map = { A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, D: 1, F: 0 };
+      return map[grade] || 0;
+    }
+
+    async function loadPortal(studentId) {
+      if (!studentId) return;
+      state.portalStudentId = Number(studentId);
+      try {
+        const data = await api("/api/students/" + studentId + "/portal");
+        const s = data.student;
+        const initials = s.full_name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+        const standing = data.academic_standing;
+        const badgeClass = standing === "Dean's List" ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+          : standing === "Good Standing" ? "bg-brand-100 text-brand-800 border-brand-200"
+          : "bg-rose-100 text-rose-800 border-rose-200";
+        const gpaPct = Math.min(100, (Number(data.gpa) / 4) * 100);
+        const attPct = Math.min(100, Number(data.average_attendance));
+
+        const courseRows = data.courses.length
+          ? data.courses.map((c) =>
+              "<tr class=\"hover:bg-slate-50\">" +
+                '<td class="px-4 py-3 font-mono text-xs text-slate-600">' + esc(c.course_code) + "</td>" +
+                '<td class="px-4 py-3 font-semibold text-slate-900">' + esc(c.title) + "</td>" +
+                '<td class="px-4 py-3 text-slate-600">' + esc(c.credits) + "</td>" +
+                '<td class="px-4 py-3 text-slate-600">' + esc(c.instructor) + "</td>" +
+                '<td class="px-4 py-3">' + gpaBadge(c.grade === "In Progress" ? 0 : gradeToGpa(c.grade)) +
+                  ' <span class="ml-1 text-xs font-semibold text-slate-700">' + esc(c.grade) + "</span></td>" +
+                '<td class="px-4 py-3">' + attendanceBar(c.attendance_pct) + "</td>" +
+              "</tr>"
+            ).join("")
+          : '<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">No enrolled courses yet.</td></tr>';
+
+        $("portal-content").innerHTML =
+          '<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">' +
+            '<div class="bg-gradient-to-br from-brand-700 to-brand-900 text-white rounded-2xl p-6 shadow-md relative overflow-hidden">' +
+              '<div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10"></div>' +
+              '<div class="flex items-center justify-between mb-5 relative">' +
+                '<span class="text-xs uppercase tracking-widest text-brand-200 font-semibold">Student ID Card</span>' +
+                '<span class="text-xs bg-white/15 px-2 py-1 rounded">' + esc(s.student_code) + "</span>" +
+              "</div>" +
+              '<div class="flex items-center gap-4 relative">' +
+                '<div class="w-16 h-16 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center text-xl font-bold">' + esc(initials) + "</div>" +
+                '<div><p class="text-xl font-bold leading-tight">' + esc(s.full_name) + '</p><p class="text-sm text-brand-200 mt-1">' + esc(s.email) + "</p></div>" +
+              "</div>" +
+              '<div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-white/20 text-sm relative">' +
+                '<div><p class="text-xs text-brand-200 uppercase">Department</p><p class="font-semibold">' + esc(s.department) + "</p></div>" +
+                '<div><p class="text-xs text-brand-200 uppercase">Semester</p><p class="font-semibold">' + esc(s.semester) + "</p></div>" +
+              "</div>" +
+            "</div>" +
+            '<div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">' +
+              '<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">' +
+                '<div><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Academic Standing</p>' +
+                '<span class="inline-block mt-2 px-3 py-1 rounded-full text-sm font-bold border ' + badgeClass + '">' + esc(standing) + "</span></div>" +
+                '<div class="text-right"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Credit-weighted GPA</p>' +
+                '<p class="text-4xl font-bold text-brand-600 mt-1">' + Number(data.gpa).toFixed(2) + ' <span class="text-base text-slate-400 font-normal">/ 4.00</span></p></div>' +
+              "</div>" +
+              '<div class="space-y-4 mt-6">' +
+                '<div><div class="flex justify-between text-xs font-semibold text-slate-600 mb-1"><span>GPA Progress</span><span>' + gpaPct.toFixed(0) + "%</span></div>" +
+                '<div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-brand-600 rounded-full transition-all" style="width:' + gpaPct + '%"></div></div></div>' +
+                '<div><div class="flex justify-between text-xs font-semibold text-slate-600 mb-1"><span>Average Attendance</span><span>' + Number(data.average_attendance).toFixed(1) + "%</span></div>" +
+                '<div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full transition-all" style="width:' + attPct + '%"></div></div></div>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+          '<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">' +
+            '<div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between"><h3 class="text-base font-bold text-slate-900">Enrolled Courses</h3>' +
+            '<span class="text-xs text-slate-500">' + data.courses.length + " course" + (data.courses.length === 1 ? "" : "s") + "</span></div>" +
+            '<div class="overflow-x-auto"><table class="w-full text-left text-sm">' +
+              '<thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200"><tr>' +
+                '<th class="px-4 py-3 font-semibold">Code</th><th class="px-4 py-3 font-semibold">Title</th>' +
+                '<th class="px-4 py-3 font-semibold">Credits</th><th class="px-4 py-3 font-semibold">Instructor</th>' +
+                '<th class="px-4 py-3 font-semibold">Grade</th><th class="px-4 py-3 font-semibold">Attendance</th>' +
+              "</tr></thead><tbody class=\"divide-y divide-slate-100\">" + courseRows + "</tbody></table></div>" +
+          "</div>";
+      } catch (err) {
+        toast("Could not load portal: " + err.message, "error");
+      }
+    }
+
+    async function submitStudent(event) {
+      event.preventDefault();
+      hideModalError("add-student-error");
+      const form = event.target;
+      const payload = {
+        student_code: form.student_code.value.trim(),
+        full_name: form.full_name.value.trim(),
+        email: form.email.value.trim(),
+        department: form.department.value.trim(),
+        semester: Number(form.semester.value)
+      };
+      try {
+        await api("/api/students", { method: "POST", body: payload });
+        closeModal("modal-add-student");
+        toast("Student added successfully.");
+        await refreshAll();
+      } catch (err) {
+        showModalError("add-student-error", err.message);
+      }
+    }
+
+    async function deleteStudent(id, name) {
+      if (!confirm('Delete ' + name + ' and all of their enrollments?')) return;
+      try {
+        await api("/api/students/" + id, { method: "DELETE" });
+        toast("Student deleted.");
+        if (state.portalStudentId === id) state.portalStudentId = null;
+        await refreshAll();
+      } catch (err) {
+        toast("Delete failed: " + err.message, "error");
+      }
+    }
+
+    function availableCourses() {
+      return state.courses.filter((c) => !studentEnrollmentsCache.some((e) => e.course_id === c.id));
+    }
+
+    function renderEnrollOptions(form) {
+      const available = availableCourses();
+      form.course_id.innerHTML = available.length
+        ? available.map((c) => '<option value="' + c.id + '">' + esc(c.course_code) + " — " + esc(c.title) + "</option>").join("")
+        : '<option value="" disabled>All courses already enrolled</option>';
+      form.course_id.disabled = available.length === 0;
+    }
+
+    async function openGradesModal(studentId) {
+      state.activeStudentId = studentId;
+      const student = state.students.find((s) => s.id === studentId);
+      hideModalError("grades-error");
+      $("grades-student-label").textContent = student ? student.full_name + " (" + student.student_code + ")" : "";
+      studentEnrollmentsCache = [];
+      renderEnrollOptions($("enroll-form"));
+      $("enroll-form").attendance_pct.value = 0;
+      $("enroll-form").grade.value = "In Progress";
+      openModal("modal-grades");
+      await loadGradesRows(studentId);
+    }
+
+    async function loadGradesRows(studentId) {
+      try {
+        const data = await api("/api/students/" + studentId + "/portal");
+        studentEnrollmentsCache = data.courses;
+        renderEnrollOptions($("enroll-form"));
+        const body = $("grades-table-body");
+        if (!data.courses.length) {
+          body.innerHTML = '<tr><td colspan="5" class="px-3 py-8 text-center text-sm text-slate-500">No enrollments yet.</td></tr>';
+        } else {
+          body.innerHTML = data.courses.map((c) =>
+            "<tr data-enrollment-id=\"" + c.id + "\">" +
+              '<td class="px-3 py-2.5"><span class="font-mono text-xs text-slate-600">' + esc(c.course_code) + '</span><div class="text-xs text-slate-500">' + esc(c.title) + "</div></td>" +
+              '<td class="px-3 py-2.5 text-slate-600">' + esc(c.credits) + "</td>" +
+              '<td class="px-3 py-2.5"><select class="row-grade border border-slate-300 rounded-md px-2 py-1 text-sm bg-white">' +
+                GRADE_OPTIONS.map((g) => '<option value="' + g + '"' + (g === c.grade ? " selected" : "") + ">" + g + "</option>").join("") +
+              "</select></td>" +
+              '<td class="px-3 py-2.5"><input type="number" class="row-attendance border border-slate-300 rounded-md px-2 py-1 text-sm w-24" min="0" max="100" step="0.1" value="' + Number(c.attendance_pct) + '"></td>' +
+              '<td class="px-3 py-2.5 text-right"><button onclick="updateEnrollment(' + c.id + ')" class="text-xs font-semibold px-3 py-1.5 rounded-md bg-brand-600 text-white hover:bg-brand-700">Update</button></td>' +
+            "</tr>"
+          ).join("");
+        }
+      } catch (err) {
+        showModalError("grades-error", err.message);
+      }
+    }
+
+    async function submitEnrollment(event) {
+      event.preventDefault();
+      hideModalError("grades-error");
+      const form = event.target;
+      if (!form.course_id.value) { showModalError("grades-error", "No available courses to enroll in."); return; }
+      const payload = {
+        student_id: state.activeStudentId,
+        course_id: Number(form.course_id.value),
+        grade: form.grade.value,
+        attendance_pct: Number(form.attendance_pct.value)
+      };
+      try {
+        await api("/api/enrollments", { method: "POST", body: payload });
+        toast("Student enrolled successfully.");
+        await loadGradesRows(state.activeStudentId);
+        await refreshAll();
+      } catch (err) {
+        showModalError("grades-error", err.message);
+      }
+    }
+
+    async function updateEnrollment(enrollmentId) {
+      hideModalError("grades-error");
+      const row = document.querySelector('tr[data-enrollment-id="' + enrollmentId + '"]');
+      if (!row) return;
+      const payload = {
+        grade: row.querySelector(".row-grade").value,
+        attendance_pct: Number(row.querySelector(".row-attendance").value)
+      };
+      try {
+        await api("/api/enrollments/" + enrollmentId, { method: "PUT", body: payload });
+        toast("Enrollment updated.");
+        await loadGradesRows(state.activeStudentId);
+        await refreshAll();
+      } catch (err) {
+        showModalError("grades-error", err.message);
+      }
+    }
+
+    // Close modals with Escape or backdrop click
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeModal("modal-add-student"); closeModal("modal-grades"); }
+    });
+    ["modal-add-student", "modal-grades"].forEach((id) => {
+      $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeModal(id); });
+    });
+
+    switchView("admin");
+    refreshAll();
+  </script>
+</body>
+</html>
